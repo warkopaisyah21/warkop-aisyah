@@ -14,7 +14,9 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(ProductSeeder::class);
 
-        if (! User::where('email', 'admin@warkop.test')->exists()) {
+        $adminEmail = trim((string) env('WARKOP_ADMIN_EMAIL', 'admin@warkop.test')) ?: 'admin@warkop.test';
+
+        if (! User::where('email', $adminEmail)->exists()) {
             $password = (string) env('WARKOP_ADMIN_PASSWORD', '');
 
             if (strlen($password) < 12
@@ -27,7 +29,7 @@ class DatabaseSeeder extends Seeder
 
             User::create([
                 'name' => 'Admin Warkop',
-                'email' => 'admin@warkop.test',
+                'email' => $adminEmail,
                 'password' => $password,
                 'role' => 'admin',
             ]);
