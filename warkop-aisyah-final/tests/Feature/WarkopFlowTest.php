@@ -579,4 +579,43 @@ class WarkopFlowTest extends TestCase
             'password' => 'incorrect-password',
         ])->assertTooManyRequests();
     }
+
+    public function test_uploaded_product_image_falls_back_to_database_when_disk_file_is_missing(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['role' => 'admin']);
+        $image = UploadedFile::fake()->image('es-cendol.jpg', 200, 200);
+
+        $this->actingAs($admin)
+            ->post(route('admin.products.store'), [
+                'name' => 'Es Cendol',
+                'category' => 'Minuman',
+                'price' => '8.000',
+                'cold_price' => '10.000',
+                'image' => $image,
+                'is_available' => '1',
+            ])
+            ->assertRedirect();
+
+        $product = Product::where('name', 'Es Cendol')->firstOrFail();
+        $this->assertNotNull($product->image_data);
+        $this->assertNotNull($product->image_mime);
+
+        Storage::disk('public')->delete($product->image_path);
+        Storage::disk('public')->assertMissing($product->image_path);
+
+        $this->get(route('storage.products', basename($product->image_path)))
+            ->assertOk()
+            ->assertHeader('Content-Type', $product->image_mime);
+    }
+
+    public function test_csrf_mismatch_redirects_gracefully_instead_of_showing_419_page(): void
+    {
+        $request = \Illuminate\Http\Request::create(route('admin.products.store'), 'POST');
+        $handler = app(\Illuminate\Contracts\Debug\ExceptionHandler::class);
+
+        $response = $handler->render($request, new \Illuminate\Session\TokenMismatchException('CSRF token mismatch.'));
+
+        $this->assertSame(302, $response->getStatusCode());
+    }
 }

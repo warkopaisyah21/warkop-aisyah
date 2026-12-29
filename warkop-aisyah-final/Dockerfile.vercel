@@ -39,7 +39,8 @@ COPY Caddyfile/Caddyfile.txt /etc/caddy/Caddyfile
 COPY Caddyfile/Caddyfile.txt /etc/frankenphp/Caddyfile
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
-    && chmod +x /usr/local/bin/docker-entrypoint.sh
+    && chmod +x /usr/local/bin/docker-entrypoint.sh \
+    && printf "upload_max_filesize = 10M\npost_max_size = 12M\nmemory_limit = 256M\nmax_execution_time = 60\n" > /usr/local/etc/php/conf.d/99-vercel.ini
 
 ENV APP_ENV=production \
     APP_DEBUG=false \

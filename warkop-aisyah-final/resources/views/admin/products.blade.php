@@ -132,18 +132,95 @@
             updateColdPriceVisibility();
         });
 
+        async function compressImageIfNeeded(file) {
+            const maxBytes = 1400 * 1024;
+            if (!file || file.size <= maxBytes || typeof DataTransfer === 'undefined') {
+                return file;
+            }
+
+            const bitmap = await new Promise((resolve, reject) => {
+                const img = new Image();
+                const objectUrl = URL.createObjectURL(file);
+                img.onload = () => {
+                    URL.revokeObjectURL(objectUrl);
+                    resolve(img);
+                };
+                img.onerror = (err) => {
+                    URL.revokeObjectURL(objectUrl);
+                    reject(err);
+                };
+                img.src = objectUrl;
+            });
+
+            const maxDim = 1200;
+            const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+            canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+            let quality = 0.85;
+            let blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+            while (blob && blob.size > maxBytes && quality > 0.45) {
+                quality -= 0.15;
+                blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+            }
+
+            if (!blob || blob.size >= file.size) {
+                return file;
+            }
+
+            const baseName = file.name.replace(/\.[^.]+$/, '') || 'menu';
+            return new File([blob], baseName + '.jpg', { type: 'image/jpeg', lastModified: Date.now() });
+        }
+
         document.querySelectorAll('[data-image-input]').forEach(input => {
-            input.addEventListener('change', () => {
+            input.addEventListener('change', async () => {
                 const preview = input.parentElement.querySelector('[data-image-preview]');
-                const file = input.files[0];
-                if (!preview) return;
+                const form = input.closest('form');
+                const submitButton = form ? form.querySelector('button[type="submit"]') : null;
+                let file = input.files[0];
+
                 if (!file) {
-                    preview.hidden = true;
-                    preview.removeAttribute('src');
+                    if (preview) {
+                        preview.hidden = true;
+                        preview.removeAttribute('src');
+                    }
                     return;
                 }
-                preview.src = URL.createObjectURL(file);
-                preview.hidden = false;
+
+                if (preview) {
+                    preview.src = URL.createObjectURL(file);
+                    preview.hidden = false;
+                }
+
+                if (file.size > 1400 * 1024) {
+                    if (submitButton) submitButton.disabled = true;
+                    try {
+                        const compressed = await compressImageIfNeeded(file);
+                        if (compressed !== file) {
+                            const dt = new DataTransfer();
+                            dt.items.add(compressed);
+                            input.files = dt.files;
+                            file = compressed;
+                        }
+                    } catch (_) {
+                        // Keep original file if browser canvas compression fails.
+                    } finally {
+                        if (submitButton) submitButton.disabled = false;
+                    }
+                }
+            });
+        });
+
+        document.querySelectorAll('.menu-page form[enctype="multipart/form-data"]').forEach(form => {
+            form.addEventListener('submit', () => {
+                const submitButton = form.querySelector('button[type="submit"]');
+                if (submitButton) {
+                    submitButton.disabled = true;
+                    submitButton.textContent = 'Menyimpan...';
+                }
             });
         });
 

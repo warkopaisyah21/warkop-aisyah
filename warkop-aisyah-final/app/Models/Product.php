@@ -19,7 +19,13 @@ class Product extends Model
         'cold_price',
         'emoji',
         'image_path',
+        'image_mime',
+        'image_data',
         'is_available',
+    ];
+
+    protected $hidden = [
+        'image_data',
     ];
 
     protected function casts(): array

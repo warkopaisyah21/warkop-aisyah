@@ -12,8 +12,9 @@ mkdir -p /tmp/framework/views \
          /app/bootstrap/cache 2>/dev/null || true
 
 if [ -z "${APP_KEY:-}" ]; then
-    export APP_KEY="base64:$(php -r 'echo base64_encode(random_bytes(32));')"
-    echo "[WARN] APP_KEY is not set in Vercel Environment Variables. Generated an ephemeral APP_KEY for this instance; set APP_KEY in Vercel so sessions remain valid across restarts." >&2
+    SEED_SOURCE="${VERCEL_PROJECT_ID:-}${VERCEL_GIT_REPO_ID:-}${VERCEL_URL:-warkop-aisyah-fallback}"
+    export APP_KEY="base64:$(php -r 'echo base64_encode(hash("sha256", $argv[1], true));' "$SEED_SOURCE")"
+    echo "[WARN] APP_KEY is not set in Vercel Environment Variables. Using derived fallback key; set APP_KEY explicitly in Vercel Environment Variables for production security." >&2
 fi
 
 # Support standard Vercel / Neon / Supabase database environment variables
@@ -44,6 +45,10 @@ DB_CONN="${DB_CONNECTION:-sqlite}"
 
 if [ "$DB_CONN" = "sqlite" ]; then
     export DB_CONNECTION="sqlite"
+    # Ephemeral container SQLite is isolated per instance; use cookie sessions so CSRF & auth survive scaling/restarts.
+    if [ -z "${SESSION_DRIVER:-}" ]; then
+        export SESSION_DRIVER="cookie"
+    fi
     if [ -z "${DB_DATABASE:-}" ]; then
         export DB_DATABASE="/tmp/database.sqlite"
     elif [ ! -f "$DB_DATABASE" ] && [ ! -w "$(dirname "$DB_DATABASE")" ]; then
@@ -59,7 +64,7 @@ if [ "$DB_CONN" = "sqlite" ]; then
             touch "$DB_DATABASE"
         fi
     fi
-    echo "[WARN] Using ephemeral SQLite at $DB_DATABASE. Data will reset when Vercel recycles this container. Configure PostgreSQL/MySQL (DB_CONNECTION + DB_URL or DATABASE_URL) in Vercel Environment Variables for persistent data." >&2
+    echo "[WARN] Using ephemeral SQLite at $DB_DATABASE with SESSION_DRIVER=${SESSION_DRIVER}. Data will reset when Vercel recycles this container. Configure PostgreSQL/MySQL (DB_CONNECTION + DB_URL or DATABASE_URL) in Vercel Environment Variables for persistent data." >&2
 fi
 
 echo "[INFO] Preparing Laravel database (connection: ${DB_CONNECTION:-sqlite})..." >&2

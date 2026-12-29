@@ -8,6 +8,7 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ReportController;
 use App\Http\Controllers\TableQrController;
+use App\Models\Product;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 
@@ -15,9 +16,25 @@ Route::get('/storage/products/{filename}', function (string $filename) {
     $path = 'products/'.$filename;
     $disk = Storage::disk('public');
 
-    abort_unless($disk->exists($path), 404);
+    if ($disk->exists($path)) {
+        return $disk->response($path);
+    }
 
-    return $disk->response($path);
+    $product = Product::withTrashed()
+        ->where('image_path', $path)
+        ->whereNotNull('image_data')
+        ->first();
+
+    abort_unless($product, 404);
+
+    $binary = base64_decode($product->image_data, true);
+    abort_if($binary === false, 404);
+
+    return response($binary, 200, [
+        'Content-Type' => $product->image_mime ?: 'image/jpeg',
+        'Content-Disposition' => 'inline; filename="'.$filename.'"',
+        'Cache-Control' => 'public, max-age=86400',
+    ]);
 })->where('filename', '[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)')->name('storage.products');
 
 Route::get('/', [CustomerController::class, 'home'])->name('home');
