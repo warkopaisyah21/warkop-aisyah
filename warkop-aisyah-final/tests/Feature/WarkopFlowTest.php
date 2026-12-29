@@ -618,4 +618,41 @@ class WarkopFlowTest extends TestCase
 
         $this->assertSame(302, $response->getStatusCode());
     }
+
+    public function test_admin_orders_page_uses_single_clickable_status_and_payment_pills(): void
+    {
+        $admin = User::factory()->create(['role' => 'admin']);
+        $order = Order::create([
+            'order_number' => 'WA-261229152737-GCCJ',
+            'customer_name' => 'Rapli',
+            'table_number' => null,
+            'payment_method' => 'qris',
+            'payment_status' => 'paid',
+            'paid_at' => now(),
+            'status' => 'pending',
+            'total' => 10000,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('admin.orders'));
+
+        $response->assertOk()
+            ->assertSee('WA-261229152737-GCCJ')
+            ->assertSee('data-cycle-status', false)
+            ->assertSee('data-toggle-payment', false)
+            ->assertDontSee('Keterangan Status:')
+            ->assertDontSee('Keterangan Pembayaran:');
+
+        $this->actingAs($admin)
+            ->patch(route('admin.orders.update', $order), [
+                'status' => 'completed',
+                'payment_status' => 'unpaid',
+            ])
+            ->assertRedirect();
+
+        $this->assertDatabaseHas('orders', [
+            'id' => $order->id,
+            'status' => 'completed',
+            'payment_status' => 'unpaid',
+        ]);
+    }
 }
