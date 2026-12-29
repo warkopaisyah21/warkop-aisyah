@@ -48,7 +48,7 @@
                     $currentPayment = $paymentMap[$order->payment_status] ?? $paymentMap['unpaid'];
                 @endphp
                 <article class="order-card" data-order-card>
-                    <div class="order-row">
+                    <div class="order-main">
                         <div class="order-number">
                             <span class="field-label">NOMOR PESANAN</span>
                             <strong>{{ $order->order_number }}</strong>
@@ -75,38 +75,39 @@
                             <strong>Rp{{ number_format($order->total, 0, ',', '.') }}</strong>
                             <span class="status-tag tone-{{ $currentStatus['tone'] }}" data-status-badge>{{ $currentStatus['label'] }}</span>
                         </div>
+                    </div>
 
-                        <div class="order-controls">
-                            <form class="order-update" action="{{ route('admin.orders.update', $order) }}" method="POST" data-order-form>
-                                @csrf @method('PATCH')
-                                <input type="hidden" name="status" value="{{ $order->status }}" data-initial="{{ $order->status }}" data-status-input>
-                                <input type="hidden" name="payment_status" value="{{ $order->payment_status }}" data-initial="{{ $order->payment_status }}" data-payment-input>
+                    <div class="order-footer">
+                        <form class="order-update" id="order-update-{{ $order->id }}" action="{{ route('admin.orders.update', $order) }}" method="POST" data-order-form>
+                            @csrf @method('PATCH')
+                            <input type="hidden" name="status" value="{{ $order->status }}" data-initial="{{ $order->status }}" data-status-input>
+                            <input type="hidden" name="payment_status" value="{{ $order->payment_status }}" data-initial="{{ $order->payment_status }}" data-payment-input>
 
-                                <div class="pill-control">
-                                    <span class="field-label">STATUS</span>
-                                    <button type="button"
-                                            class="pill-btn tone-{{ $currentStatus['tone'] }}"
-                                            data-cycle-status
-                                            title="Klik untuk ubah status pesanan">
-                                        <span class="pill-dot" aria-hidden="true">●</span>
-                                        <span data-pill-text>{{ $currentStatus['label'] }}</span>
-                                    </button>
-                                </div>
+                            <div class="pill-control">
+                                <span class="field-label">STATUS</span>
+                                <button type="button"
+                                        class="pill-btn tone-{{ $currentStatus['tone'] }}"
+                                        data-cycle-status
+                                        title="Klik untuk ubah status pesanan">
+                                    <span class="pill-dot" aria-hidden="true">●</span>
+                                    <span data-pill-text>{{ $currentStatus['label'] }}</span>
+                                </button>
+                            </div>
 
-                                <div class="pill-control">
-                                    <span class="field-label">PEMBAYARAN</span>
-                                    <button type="button"
-                                            class="pill-btn tone-{{ $currentPayment['tone'] }}"
-                                            data-toggle-payment
-                                            title="Klik untuk ubah status pembayaran">
-                                        <span class="pill-icon" aria-hidden="true" data-pill-icon>{{ $currentPayment['icon'] }}</span>
-                                        <span data-pill-text>{{ $currentPayment['label'] }}</span>
-                                    </button>
-                                </div>
+                            <div class="pill-control">
+                                <span class="field-label">PEMBAYARAN</span>
+                                <button type="button"
+                                        class="pill-btn tone-{{ $currentPayment['tone'] }}"
+                                        data-toggle-payment
+                                        title="Klik untuk ubah status pembayaran">
+                                    <span class="pill-icon" aria-hidden="true" data-pill-icon>{{ $currentPayment['icon'] }}</span>
+                                    <span data-pill-text>{{ $currentPayment['label'] }}</span>
+                                </button>
+                            </div>
+                        </form>
 
-                                <button class="save-btn" type="submit" data-save-btn>Simpan perubahan</button>
-                            </form>
-
+                        <div class="order-actions">
+                            <button class="save-btn" type="submit" form="order-update-{{ $order->id }}" data-save-btn>Simpan perubahan</button>
                             @if (auth()->user()->role === 'admin')
                                 <form class="order-delete" action="{{ route('admin.orders.delete', $order) }}" method="POST" onsubmit="return confirm('Hapus permanen pesanan {{ $order->order_number }} beserta rincian itemnya? Data ini tidak dapat dipulihkan.')">
                                     @csrf
@@ -200,7 +201,7 @@
             gap: 12px;
         }
         .order-card {
-            padding: 16px 18px;
+            padding: 16px 18px 14px;
             border: 1px solid #e6e1d7;
             border-left: 4px solid #3d6b56;
             border-radius: 11px;
@@ -212,13 +213,13 @@
             border-left-color: #d94332;
             box-shadow: 0 4px 16px #d9433214;
         }
-        .order-row {
+        .order-main {
             display: grid;
-            grid-template-columns: minmax(150px, 1.15fr) minmax(105px, .8fr) minmax(140px, 1.2fr) minmax(90px, .65fr) auto;
+            grid-template-columns: minmax(165px, 1.15fr) minmax(110px, .8fr) minmax(160px, 1.35fr) minmax(95px, .65fr);
             gap: 16px;
-            align-items: center;
+            align-items: start;
         }
-        .order-row > div { min-width: 0; }
+        .order-main > div { min-width: 0; }
         .field-label {
             display: block;
             margin-bottom: 5px;
@@ -269,13 +270,19 @@
             white-space: nowrap;
         }
 
-        .order-controls {
+        .order-footer {
             display: flex;
+            flex-wrap: wrap;
             align-items: end;
-            gap: 10px;
+            justify-content: space-between;
+            gap: 12px 16px;
+            margin-top: 14px;
+            padding-top: 13px;
+            border-top: 1px solid #efede7;
         }
         .order-update {
             display: flex;
+            flex-wrap: wrap;
             align-items: end;
             gap: 10px;
         }
@@ -288,9 +295,9 @@
             align-items: center;
             justify-content: center;
             gap: 7px;
-            min-width: 116px;
-            min-height: 36px;
-            padding: 7px 14px;
+            min-width: 124px;
+            height: 36px;
+            padding: 0 14px;
             border-radius: 999px;
             border: 1.5px solid transparent;
             font: 700 12px Arial, sans-serif;
@@ -318,14 +325,28 @@
         .tone-unpaid    { background: #fdeaea; color: #ad2b2b; border-color: #f2b1b1; }
         .tone-paid      { background: #e6f5eb; color: #1d6b3b; border-color: #9dd4af; }
 
-        .save-btn {
-            min-height: 36px;
-            padding: 8px 15px;
+        .order-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-left: auto;
+        }
+        .order-delete { margin: 0; }
+        .save-btn,
+        .delete-btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            height: 36px;
+            padding: 0 16px;
             border-radius: 8px;
-            background: #d93829;
-            color: #ffffff;
             font: 700 12px Arial, sans-serif;
             white-space: nowrap;
+        }
+        .save-btn {
+            border: 1px solid #c53022;
+            background: #d93829;
+            color: #ffffff;
             transition: background .15s, box-shadow .15s;
         }
         .save-btn:hover { background: #b82b1e; }
@@ -333,16 +354,10 @@
             background: #b82b1e;
             box-shadow: 0 0 0 3px #d938292b;
         }
-
         .delete-btn {
-            min-height: 36px;
-            padding: 8px 13px;
-            border-radius: 8px;
             border: 1px solid #f0c9c4;
             background: #fae9e7;
             color: #a13126;
-            font: 700 12px Arial, sans-serif;
-            white-space: nowrap;
         }
         .delete-btn:hover { background: #f5d8d4; }
 
@@ -358,41 +373,35 @@
         }
         .empty-orders strong { color: #39483e; font: 19px Georgia, serif; }
 
-        @media (max-width: 1220px) {
-            .order-row {
-                grid-template-columns: minmax(150px, 1fr) minmax(110px, .85fr) minmax(150px, 1.2fr) auto;
-            }
-            .order-controls {
-                grid-column: 1 / -1;
-                justify-content: flex-end;
-                padding-top: 12px;
-                border-top: 1px solid #efede7;
-            }
-        }
-        @media (max-width: 760px) {
-            .orders-section { padding: 15px; }
-            .orders-toolbar { align-items: stretch; flex-direction: column; gap: 13px; }
-            .order-filter { width: 100%; }
-            .order-row {
+        @media (max-width: 900px) {
+            .order-main {
                 grid-template-columns: repeat(2, minmax(0, 1fr));
                 gap: 13px 12px;
             }
             .order-detail { grid-column: 1 / -1; }
-            .order-controls {
-                flex-direction: column;
-                align-items: stretch;
-            }
+        }
+        @media (max-width: 680px) {
+            .orders-section { padding: 15px; }
+            .orders-toolbar { align-items: stretch; flex-direction: column; gap: 13px; }
+            .order-filter { width: 100%; }
+            .order-footer { align-items: stretch; flex-direction: column; }
             .order-update {
                 display: grid;
                 grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 10px;
             }
-            .pill-btn { width: 100%; }
-            .save-btn { grid-column: 1 / -1; width: 100%; }
+            .pill-btn { width: 100%; min-width: 0; }
+            .order-actions {
+                width: 100%;
+                margin-left: 0;
+            }
+            .save-btn { flex: 1; }
+            .order-delete { flex: 1; }
             .delete-btn { width: 100%; }
         }
         @media (max-width: 420px) {
             .order-update { grid-template-columns: 1fr; }
+            .order-actions { flex-direction: column; }
+            .save-btn, .order-delete { width: 100%; }
         }
     </style>
 
